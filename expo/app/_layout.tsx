@@ -1,6 +1,7 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
+import { Marcellus_400Regular, useFonts } from "@expo-google-fonts/marcellus";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -17,7 +18,7 @@ import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { navigationThemes, useAppColorScheme, useThemeColors } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -57,6 +58,9 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
+  const colors = useThemeColors();
+  // The display face; a failed load falls back to the system face instead of holding the app.
+  const [fontsLoaded, fontsError] = useFonts({ Marcellus_400Regular });
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
@@ -71,7 +75,7 @@ export default function RootLayout() {
   }, [scheme]);
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  if (!entranceReady) return null;
+  if (!entranceReady || (!fontsLoaded && !fontsError)) return null;
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
@@ -90,8 +94,16 @@ export default function RootLayout() {
                     screenOptions={{
                       headerShown: false,
                       ...platformStackOptions,
+                      headerShadowVisible: false,
+                      headerBackButtonDisplayMode: "minimal",
+                      headerStyle: Platform.OS === "web" ? { backgroundColor: colors.background } : undefined,
+                      contentStyle: { backgroundColor: colors.background },
                     }}
-                  />
+                  >
+                    <Stack.Screen name="index" options={{ title: "Gioca" }} />
+                    <Stack.Screen name="game" options={{ headerShown: true, title: "Partita" }} />
+                    <Stack.Screen name="puzzle/[id]" options={{ headerShown: true, title: "Sfida" }} />
+                  </Stack>
                 </ExpandHost>
                 <ToastHost />
               </ThemeProvider>
