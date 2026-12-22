@@ -102,6 +102,7 @@ export default function RootLayout() {
                   >
                     <Stack.Screen name="index" options={{ title: "Gioca" }} />
                     <Stack.Screen name="game" options={{ headerShown: true, title: "Partita" }} />
+                    <Stack.Screen name="guide" options={{ headerShown: true, title: "Come si gioca" }} />
                     <Stack.Screen name="puzzle/[id]" options={{ headerShown: true, title: "Sfida" }} />
                   </Stack>
                 </ExpandHost>

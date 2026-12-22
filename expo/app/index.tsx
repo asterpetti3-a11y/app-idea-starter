@@ -12,8 +12,8 @@ import { DisplayText } from "@/components/ui/DisplayText";
 import { useToast, useToastClearance } from "@/components/ui/Toast";
 import { fromFen } from "@/lib/chess/engine";
 import { type Opponent, type Variant, newGame, visibleSquares } from "@/lib/chess/game";
-import { OPPONENT_NAME, SERIF, VARIANT_INFO, useBoardLook } from "@/lib/chess/look";
-import { PUZZLES } from "@/lib/chess/puzzles";
+import { KIND_INFO, OPPONENT_NAME, SERIF, VARIANT_INFO, useBoardLook } from "@/lib/chess/look";
+import { PUZZLES, type Puzzle, puzzleState } from "@/lib/chess/puzzles";
 import { readable } from "@/lib/layout";
 import { update, useSaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
@@ -27,6 +27,54 @@ const OPPONENTS: { label: string; value: Opponent }[] = [
   { label: "Amico", value: "amico" },
 ];
 const BAR = 52;
+const variantPuzzles = PUZZLES.filter((p) => p.kind !== "classica");
+const classicPuzzles = PUZZLES.filter((p) => p.kind === "classica");
+
+function PuzzleShelf({ title, puzzles, solved }: { title: string; puzzles: Puzzle[]; solved: string[] }) {
+  const router = useRouter();
+  const c = useThemeColors();
+  const look = useBoardLook();
+  return (
+    <View style={{ marginTop: space.inset, gap: space.stack }}>
+      <Text className="text-[15px] font-semibold text-foreground">{title}</Text>
+      <FlatList
+        horizontal
+        data={puzzles}
+        keyExtractor={(p) => p.id}
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -space.margin }}
+        contentContainerStyle={{ paddingHorizontal: space.margin, gap: space.stack }}
+        renderItem={({ item }) => {
+          const done = solved.includes(item.id);
+          const label = item.kind === "classica" ? `in ${item.mateIn}` : KIND_INFO[item.kind].name;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Sfida ${item.id}, ${item.kind === "classica" ? `matto in ${item.mateIn}` : label}${done ? ", risolta" : ""}`}
+              onPress={() => router.push(`/puzzle/${item.id}`)}
+              className="items-center justify-center active:opacity-70"
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: radius.control,
+                borderWidth: 1,
+                borderColor: done ? look.gold : c.border,
+                backgroundColor: done ? look.goldFill : c.card,
+                gap: 2,
+              }}
+            >
+              <Text style={{ fontFamily: SERIF, fontSize: 22, color: c.foreground }}>{item.id}</Text>
+              <View className="flex-row items-center" style={{ gap: 2 }}>
+                {done ? <SymbolView {...symbolProps("checkmark")} size={13} tintColor={look.gold} /> : null}
+                <Text className="text-[13px] text-muted-foreground">{label}</Text>
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
 
 export default function PlayScreen() {
   const saved = useSaved();
@@ -45,8 +93,15 @@ export default function PlayScreen() {
   const shown = playing ? game : preview;
   const fog = shown.config.variant === "nebbia" ? visibleSquares(shown, 0) : null;
 
-  const nextPuzzle = PUZZLES.find((p) => !saved.solved.includes(p.id)) ?? PUZZLES[0];
+  // The variant and card puzzles come first: they are what only this game has.
+  const nextPuzzle =
+    variantPuzzles.find((p) => !saved.solved.includes(p.id)) ?? PUZZLES.find((p) => !saved.solved.includes(p.id)) ?? PUZZLES[0];
   const nextPos = useMemo(() => fromFen(nextPuzzle.fen), [nextPuzzle]);
+  const nextFog = useMemo(
+    () => (nextPuzzle.kind === "nebbia" ? visibleSquares(puzzleState("nebbia", nextPos), nextPos.turn) : null),
+    [nextPuzzle, nextPos],
+  );
+  const nextTitle = nextPuzzle.title || `Matto in ${nextPuzzle.mateIn === 1 ? "una mossa" : "due mosse"}`;
   const column = Math.min(width, 640);
   const boardSize = Math.min(column - space.margin * 2, 340);
   const played = record.won + record.lost + record.drawn;
@@ -74,12 +129,22 @@ export default function PlayScreen() {
       <ScrollView
         contentContainerStyle={[
           readable,
-          { paddingTop: insets.top + space.item, paddingBottom: insets.bottom + BAR + space.pause, paddingHorizontal: space.margin },
+          { paddingTop: insets.top, paddingBottom: insets.bottom + BAR + space.pause, paddingHorizontal: space.margin },
         ]}
       >
-        <Text style={{ fontFamily: SERIF, fontSize: 13, letterSpacing: 3, color: c.primary }}>MASTER OF SCACCHI</Text>
+        <View className="flex-row items-center justify-between" style={{ minHeight: 44 }}>
+          <Text style={{ fontFamily: SERIF, fontSize: 13, letterSpacing: 3, color: c.primary }}>MASTER OF SCACCHI</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/guide")}
+            className="justify-center active:opacity-60"
+            style={{ minHeight: 44 }}
+          >
+            <Text className="text-[15px] font-semibold text-primary">Come si gioca</Text>
+          </Pressable>
+        </View>
 
-        <View style={{ marginTop: space.stack }}>
+        <View>
           <DisplayText size={34} weight="400" family={SERIF} fit style={{ color: c.foreground, lineHeight: 42 }}>
             {playing ? "Partita in corso" : "Nuova partita"}
           </DisplayText>
@@ -154,56 +219,24 @@ export default function PlayScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Sfida ${nextPuzzle.id}, matto in ${nextPuzzle.mateIn}`}
+            accessibilityLabel={`Sfida ${nextPuzzle.id}, ${nextTitle}`}
             onPress={() => router.push(`/puzzle/${nextPuzzle.id}`)}
             className="flex-row items-center gap-inset rounded-card bg-card active:opacity-80"
             style={{ padding: 12, boxShadow: "0 2px 10px rgba(23, 20, 43, 0.08)" }}
           >
-            <Board size={120} board={nextPos.b} ids={[]} flipped={nextPos.turn === 1} />
+            <Board size={120} board={nextPos.b} ids={[]} flipped={nextPos.turn === 1} visible={nextFog} />
             <View className="flex-1" style={{ gap: 4 }}>
-              <Text className="text-[13px] text-muted-foreground">Sfida {nextPuzzle.id}</Text>
-              <Text style={{ fontFamily: SERIF, fontSize: 22, lineHeight: 28, color: c.foreground }}>
-                Matto in {nextPuzzle.mateIn === 1 ? "una mossa" : "due mosse"}
+              <Text className="text-[13px] text-muted-foreground">
+                Sfida {nextPuzzle.id}
+                {nextPuzzle.kind === "classica" ? "" : `, ${KIND_INFO[nextPuzzle.kind].name}`}
               </Text>
+              <Text style={{ fontFamily: SERIF, fontSize: 22, lineHeight: 28, color: c.foreground }}>{nextTitle}</Text>
               <Text className="text-[15px] text-muted-foreground">Muove il {nextPos.turn === 0 ? "Bianco" : "Nero"}</Text>
             </View>
           </Pressable>
         </View>
-        <FlatList
-          horizontal
-          data={PUZZLES}
-          keyExtractor={(p) => p.id}
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -space.margin, marginTop: space.item }}
-          contentContainerStyle={{ paddingHorizontal: space.margin, gap: space.stack }}
-          renderItem={({ item }) => {
-            const done = saved.solved.includes(item.id);
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Sfida ${item.id}, matto in ${item.mateIn}${done ? ", risolta" : ""}`}
-                onPress={() => router.push(`/puzzle/${item.id}`)}
-                className="items-center justify-center active:opacity-70"
-                style={{
-                  width: 60,
-                  height: 76,
-                  borderRadius: radius.control,
-                  borderWidth: 1,
-                  borderColor: done ? look.gold : c.border,
-                  backgroundColor: done ? look.goldFill : c.card,
-                  gap: 2,
-                }}
-              >
-                <Text style={{ fontFamily: SERIF, fontSize: 22, color: c.foreground }}>{item.id}</Text>
-                {done ? (
-                  <SymbolView {...symbolProps("checkmark")} size={15} tintColor={look.gold} />
-                ) : (
-                  <Text className="text-[13px] text-muted-foreground">in {item.mateIn}</Text>
-                )}
-              </Pressable>
-            );
-          }}
-        />
+        {variantPuzzles.length ? <PuzzleShelf title="Varianti e carte" puzzles={variantPuzzles} solved={saved.solved} /> : null}
+        <PuzzleShelf title="Classiche" puzzles={classicPuzzles} solved={saved.solved} />
 
         {played > 0 ? (
           <View style={{ marginTop: space.group, gap: space.item }}>

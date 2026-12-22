@@ -11,11 +11,13 @@ interface PowerCardsProps {
   hand: PowerId[];
   active: PowerId | null;
   disabled?: boolean;
-  onPick: (power: PowerId) => void;
+  /** Shown, not played: the cards of a demonstration. */
+  readOnly?: boolean;
+  onPick?: (power: PowerId) => void;
 }
 
 /** The player's four arcana: a card in hand shows its face, a spent one lies face down. */
-export function PowerCards({ hand, active, disabled, onPick }: PowerCardsProps) {
+export function PowerCards({ hand, active, disabled, readOnly, onPick }: PowerCardsProps) {
   const c = useThemeColors();
   const look = useBoardLook();
   return (
@@ -27,13 +29,13 @@ export function PowerCards({ hand, active, disabled, onPick }: PowerCardsProps) 
         return (
           <Pressable
             key={power}
-            accessibilityRole="button"
+            accessibilityRole={readOnly ? "text" : "button"}
             accessibilityLabel={`${info.name}${held ? "" : ", già usata"}`}
             accessibilityHint={held ? info.how : undefined}
             accessibilityState={{ disabled: !held || disabled, selected: on }}
-            disabled={!held || disabled}
-            onPress={() => onPick(power)}
-            className="active:opacity-70"
+            disabled={!held || disabled || readOnly}
+            onPress={() => onPick?.(power)}
+            className={readOnly ? undefined : "active:opacity-70"}
             style={{
               flex: 1,
               minHeight: 92,

@@ -269,6 +269,7 @@ export default function GameScreen() {
             label: "Altro",
             menu: [
               { label: "Nuova partita", icon: "plus", onPress: startNew },
+              { label: "Come si gioca", icon: "questionmark.circle", onPress: () => router.push("/guide") },
               {
                 label: saved.danger ? "Nascondi i pezzi in pericolo" : "Segnala i pezzi in pericolo",
                 icon: "exclamationmark.triangle",

@@ -86,3 +86,11 @@ export const OPPONENT_NAME = {
   difficile: "Computer difficile",
   amico: "Un amico",
 } as const;
+
+export const KIND_INFO = {
+  classica: { name: "Classica", goal: "" },
+  casuale: { name: "Casuale", goal: "Variante Casuale: i pezzi sono partiti mescolati." },
+  nebbia: { name: "Nebbia", goal: "Variante Nebbia: vedi solo dove arrivano i tuoi pezzi." },
+  salto: { name: "Salto", goal: "Carta Salto: un alfiere, una torre o la donna salta come un cavallo e dà matto." },
+  scambio: { name: "Scambio", goal: "Carta Scambio: scambia di posto due tuoi pezzi e dai matto." },
+} as const;
